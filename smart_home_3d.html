@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SMART HOME 3D — интерактивный макет</title>
+<style>
+:root{--bg:#0b1220;--panel:#121d30;--panel2:#192740;--line:#293a55;--text:#edf4ff;--muted:#9eb0ca;--accent:#58c7ff;--green:#39d98a;--red:#ff657a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,Segoe UI,Arial,sans-serif}
+header{padding:18px 24px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#0e1829}
+.brand{font-weight:800;letter-spacing:2px;font-size:20px}.brand span{color:var(--accent)}.sub{color:var(--muted);font-size:12px;margin-top:4px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;padding:16px;max-width:1600px;margin:auto}
+.viewer{background:linear-gradient(145deg,#17243a,#0e192b);border:1px solid var(--line);border-radius:18px;overflow:hidden;min-height:650px;position:relative}
+#scene{width:100%;height:650px;display:block}
+.viewer-top{position:absolute;top:14px;left:14px;right:14px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;gap:10px}
+.pill,.viewbtn{background:#0b1424dd;border:1px solid #344967;color:#dceaff;padding:9px 12px;border-radius:10px;font-size:12px;backdrop-filter:blur(8px)}
+.viewbtn{pointer-events:auto;cursor:pointer}.viewbtn.active{background:#16476a;border-color:var(--accent)}
+.hint{position:absolute;bottom:14px;left:14px;background:#0b1424dd;border:1px solid #344967;border-radius:10px;padding:9px 12px;color:var(--muted);font-size:12px}
+.sidebar{display:flex;flex-direction:column;gap:12px}.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:15px}
+.card h2{font-size:14px;margin:0 0 12px;letter-spacing:.5px}.room{background:var(--panel2);border:1px solid #2b3e5c;border-radius:13px;padding:12px;margin-bottom:10px}
+.room-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}.room-name{font-weight:700}.room-type{font-size:11px;color:var(--muted)}
+.control{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px;margin:9px 0;font-size:13px;color:#d7e3f5}
+.switch{border:0;border-radius:20px;padding:6px 11px;min-width:64px;background:#3b475a;color:white;font-weight:700;cursor:pointer}.switch.on{background:#167c59}
+.temp{display:flex;align-items:center;gap:8px}.temp output{min-width:48px;text-align:right;color:var(--accent);font-weight:700}.temp input{width:100%;accent-color:var(--accent)}
+.doorrow{display:flex;gap:8px}.doorrow input{min-width:0;flex:1;background:#0b1424;border:1px solid #354967;border-radius:9px;padding:11px;color:white;font-size:16px;letter-spacing:4px}
+.action{border:0;border-radius:9px;background:var(--accent);color:#061321;font-weight:800;padding:10px 13px;cursor:pointer}.action.secondary{background:#2a3b56;color:#e5efff}
+.status{font-size:12px;color:var(--muted);margin-top:9px;min-height:16px}.status.ok{color:var(--green)}.status.bad{color:var(--red)}
+.summary{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.metric{background:#0d1728;border:1px solid var(--line);border-radius:10px;padding:10px}.metric b{display:block;font-size:20px;color:var(--accent)}.metric span{font-size:10px;color:var(--muted)}
+.legend{display:flex;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:11px;margin-top:10px}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
+footer{color:#71849f;font-size:11px;text-align:center;padding:0 15px 18px}
+@media(max-width:1000px){.layout{grid-template-columns:1fr}.viewer{min-height:480px}#scene{height:480px}}
+@media(max-width:520px){header{padding:14px}.layout{padding:9px}.viewer{min-height:390px}#scene{height:390px}.summary{grid-template-columns:repeat(3,1fr)}}
+</style>
+</head>
+<body>
+<header><div><div class="brand">SMART<span>HOME</span> 3D</div><div class="sub">Интерактивная модель умного дома · демонстрационный симулятор</div></div><div class="pill">● SYSTEM ONLINE</div></header>
+<main class="layout">
+<section class="viewer">
+ <canvas id="scene"></canvas>
+ <div class="viewer-top"><div class="pill">3D ПЛАН ДОМА · 3 КОМНАТЫ</div><div><button class="viewbtn active" id="perspective">3D вид</button> <button class="viewbtn" id="topview">Вид сверху</button></div></div>
+ <div class="hint">Мышь: вращение · Колесо: масштаб · Перетащите для осмотра</div>
+</section>
+<aside class="sidebar">
+ <section class="card"><h2>МОНИТОРИНГ СИСТЕМЫ</h2><div class="summary">
+  <div class="metric"><b id="lightsCount">0/3</b><span>СВЕТ ВКЛ.</span></div>
+  <div class="metric"><b id="fansCount">0/3</b><span>ВЕНТИЛЯЦИЯ</span></div>
+  <div class="metric"><b id="avgTemp">22°</b><span>СР. ТЕМПЕРАТУРА</span></div>
+ </div></section>
+ <section class="card"><h2>УПРАВЛЕНИЕ КОМНАТАМИ</h2>
+  <div class="room" data-room="living"><div class="room-head"><span class="room-name">🛋 Гостиная</span><span class="room-type">ROOM 01</span></div>
+   <div class="control"><span>Освещение</span><button class="switch" data-action="light">OFF</button></div>
+   <div class="control"><span>Вентиляция</span><button class="switch" data-action="fan">OFF</button></div>
+   <div class="control"><span>Температура</span><div class="temp"><input data-action="temp" type="range" min="16" max="30" value="22"><output>22°C</output></div></div>
+  </div>
+  <div class="room" data-room="bedroom"><div class="room-head"><span class="room-name">🛏 Спальня</span><span class="room-type">ROOM 02</span></div>
+   <div class="control"><span>Освещение</span><button class="switch" data-action="light">OFF</button></div>
+   <div class="control"><span>Вентиляция</span><button class="switch" data-action="fan">OFF</button></div>
+   <div class="control"><span>Температура</span><div class="temp"><input data-action="temp" type="range" min="16" max="30" value="22"><output>22°C</output></div></div>
+  </div>
+  <div class="room" data-room="kitchen"><div class="room-head"><span class="room-name">🍽 Кухня</span><span class="room-type">ROOM 03</span></div>
+   <div class="control"><span>Освещение</span><button class="switch" data-action="light">OFF</button></div>
+   <div class="control"><span>Вентиляция</span><button class="switch" data-action="fan">OFF</button></div>
+   <div class="control"><span>Температура</span><div class="temp"><input data-action="temp" type="range" min="16" max="30" value="22"><output>22°C</output></div></div>
+  </div>
+ </section>
+ <section class="card"><h2>🔐 УМНЫЙ ВХОД / PIN-КОД</h2>
+  <div class="doorrow"><input id="pin" type="password" maxlength="4" inputmode="numeric" placeholder="••••" aria-label="PIN-код"><button class="action" id="unlock">ОТКРЫТЬ</button></div>
+  <div class="status" id="doorStatus">Дверь закрыта. Введите PIN-код.</div>
+  <div style="display:flex;gap:8px;margin-top:10px"><button class="action secondary" id="lock" style="flex:1">ЗАКРЫТЬ ДВЕРЬ</button><span class="pill" id="doorState">LOCKED</span></div>
+  <div class="sub" style="margin-top:9px">Демо-PIN: <b style="color:#fff;letter-spacing:2px">2580</b></div>
+ </section>
+ <section class="card"><h2>ОБОЗНАЧЕНИЯ</h2><div class="legend"><span><i class="dot" style="background:#ffe28a"></i>Свет включён</span><span><i class="dot" style="background:#53c8ff"></i>Вентиляция</span><span><i class="dot" style="background:#53647b"></i>Выключено</span></div></section>
+</aside>
+</main>
+<footer>SMART HOME 3D · Учебный симулятор. PIN-код и устройства работают локально в браузере и не управляют реальным оборудованием.</footer>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import {OrbitControls} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
+
+const canvas=document.querySelector('#scene');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2)); renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+const scene=new THREE.Scene(); scene.background=new THREE.Color('#111d30');
+const camera=new THREE.PerspectiveCamera(42,1,.1,100); camera.position.set(10,11,13);
+const controls=new OrbitControls(camera,renderer.domElement); controls.enableDamping=true; controls.target.set(0,0,0);
+scene.add(new THREE.HemisphereLight(0xcfe6ff,0x344158,2.0));
+const sun=new THREE.DirectionalLight(0xffffff,2.2);sun.position.set(5,12,8);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);scene.add(sun);
+const mat=(color,roughness=.8)=>new THREE.MeshStandardMaterial({color,roughness});
+const floorMat=mat('#c9c6bd'), wallMat=mat('#e5e9ef'), dark=mat('#34445a'), wood=mat('#9b6845'), sofaMat=mat('#3c718b'), bedMat=mat('#a8b9ca'), metal=mat('#64758a');
+const house=new THREE.Group();scene.add(house);
+function box(parent,x,y,z,w,h,d,material){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
+box(house,0,-.18,0,12,.35,8,floorMat);
+// room divisions: living left, bedroom upper-right, kitchen lower-right
+const H=2.5, T=.18;
+box(house,-2.0,H/2,-3.9,8,T,.2,wallMat); // back wall
+box(house,-2.0,H/2,3.9,8,T,.2,wallMat); // front wall
+box(house,-5.9,H/2,0,.2,H,8,wallMat); // left
+box(house,1.9,H/2,-2.0,.2,H,3.8,wallMat); // central vertical upper
+box(house,1.9,H/2,2.0,.2,H,3.8,wallMat); // central vertical lower (door gap)
+box(house,-2.0,H/2,0,8,H,.14,wallMat); // separator horizontal
+box(house,2.0,H/2,0,8,H,.14,wallMat); // right divider
+// label plates
+function label(text,x,z,color='#24364e'){const c=document.createElement('canvas');c.width=512;c.height=128;const ctx=c.getContext('2d');ctx.fillStyle=color;ctx.fillRect(0,0,512,128);ctx.fillStyle='white';ctx.font='bold 42px Arial';ctx.textAlign='center';ctx.fillText(text,256,82);const tex=new THREE.CanvasTexture(c);const mesh=new THREE.Mesh(new THREE.PlaneGeometry(2.2,.55),new THREE.MeshBasicMaterial({map:tex,transparent:true}));mesh.rotation.x=-Math.PI/2;mesh.position.set(x,.012,z);house.add(mesh)}
+label('ГОСТИНАЯ',-2.0,-2.9);label('СПАЛЬНЯ',3.8,-2.9);label('КУХНЯ',3.8,2.9);
+// Furniture living: sofa, coffee table, TV console
+box(house,-3.8,.42,-1.3,2.6,.65,.85,sofaMat);box(house,-3.8,.8,-1.65,2.6,.25,.25,sofaMat);
+box(house,-2.6,.25,.6,1.35,.35,.8,wood);box(house,-5.0,.45,-3.2,1.5,.8,.18,dark);
+// Bedroom bed, nightstands, wardrobe
+box(house,3.8,.25,-2.0,2.1,.35,2.2,wood);box(house,3.8,.48,-2.0,1.95,.22,2.05,bedMat);
+box(house,3.8,.62,-2.75,1.8,.18,.48,mat('#edf2f7'));box(house,5.1,.35,-3.2,.5,.7,.5,wood);
+// Kitchen cabinets, island, table
+box(house,3.7,.45,3.2,3.4,.9,.65,wood);box(house,3.7,.94,3.2,3.5,.12,.72,mat('#dce3e9'));
+box(house,2.9,.48,1.2,1.4,.95,.8,mat('#aebbc7'));box(house,4.9,.42,1.4,1.4,.8,.8,wood);
+// door on front wall with hinge
+const doorPivot=new THREE.Group();doorPivot.position.set(-.1,.0,3.82);house.add(doorPivot);
+const door=box(doorPivot,.48,1.05,0,.96,2.1,.12,wood);door.material=wood;
+const knob=box(doorPivot,.82,1.05,-.09,.08,.12,.08,mat('#e7c76e'));
+const doorFrame=mat('#596b83');box(house,-.68,1.1,3.82,.16,2.3,.2,doorFrame);box(house,.78,1.1,3.82,.16,2.3,.2,doorFrame);
+// Ceiling lamps + vent units for each room
+const devices={};
+function lamp(id,x,z){const g=new THREE.Group();house.add(g);const bulb=new THREE.Mesh(new THREE.SphereGeometry(.22,20,12),new THREE.MeshStandardMaterial({color:'#5b6677',emissive:'#000000',emissiveIntensity:0.0}));bulb.position.set(x,2.22,z);g.add(bulb);const light=new THREE.PointLight('#ffe5a3',0,5);light.position.set(x,2.05,z);house.add(light);return {bulb,light}}
+function vent(x,z){const g=new THREE.Group();house.add(g);box(g,x,2.18,z,.7,.12,.42,metal);const blades=[];for(let i=0;i<3;i++){const b=box(g,x,2.26,z,.58,.035,.07,mat('#b9d9e8'));b.rotation.y=i*Math.PI/3;blades.push(b)}return blades}
+devices.living={lamp:lamp('living',-2,-1.4),vent:vent(-4,-3.2)};
+devices.bedroom={lamp:lamp('bedroom',3.8,-1.2),vent:vent(5,-3.1)};
+devices.kitchen={lamp:lamp('kitchen',3.8,2.3),vent:vent(5,3.2)};
+const state={living:{light:false,fan:false,temp:22},bedroom:{light:false,fan:false,temp:22},kitchen:{light:false,fan:false,temp:22}};
+const floorGlow={};
+function resize(){const r=canvas.getBoundingClientRect();renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix()}new ResizeObserver(resize).observe(canvas);resize();
+document.querySelectorAll('.room').forEach(card=>{
+ const id=card.dataset.room;
+ card.querySelectorAll('button.switch').forEach(btn=>btn.addEventListener('click',()=>{
+  const k=btn.dataset.action;state[id][k]=!state[id][k];btn.textContent=state[id][k]?'ON':'OFF';btn.classList.toggle('on',state[id][k]);update();
+ }));
+ const slider=card.querySelector('input[type=range]');slider.addEventListener('input',()=>{state[id].temp=+slider.value;card.querySelector('output').textContent=slider.value+'°C';update()});
+});
+function update(){
+ let l=0,f=0,t=0;Object.keys(state).forEach(id=>{const s=state[id],d=devices[id];if(s.light){l++;d.lamp.light.intensity=2.3;d.lamp.bulb.material.color.set('#ffe28a');d.lamp.bulb.material.emissive.set('#ffbd45');d.lamp.bulb.material.emissiveIntensity=1.2}else{d.lamp.light.intensity=0;d.lamp.bulb.material.color.set('#5b6677');d.lamp.bulb.material.emissive.set('#000000');d.lamp.bulb.material.emissiveIntensity=0}if(s.fan)f++;t+=s.temp});
+ document.querySelector('#lightsCount').textContent=l+'/3';document.querySelector('#fansCount').textContent=f+'/3';document.querySelector('#avgTemp').textContent=Math.round(t/3)+'°';
+}
+let doorOpen=false;
+function setDoor(open){doorOpen=open;doorPivot.rotation.y=open?-Math.PI/2:0;document.querySelector('#doorState').textContent=open?'UNLOCKED':'LOCKED';document.querySelector('#doorStatus').textContent=open?'Доступ разрешён. Дверь открыта.':'Дверь закрыта.';document.querySelector('#doorStatus').className='status '+(open?'ok':'');}
+document.querySelector('#unlock').addEventListener('click',()=>{const pin=document.querySelector('#pin').value;if(pin==='2580'){setDoor(true)}else{document.querySelector('#doorStatus').textContent='Неверный PIN-код. Попробуйте ещё раз.';document.querySelector('#doorStatus').className='status bad'}});
+document.querySelector('#lock').addEventListener('click',()=>setDoor(false));
+document.querySelector('#pin').addEventListener('keydown',e=>{if(e.key==='Enter')document.querySelector('#unlock').click()});
+function setView(top){if(top){camera.position.set(0,18,.01);controls.target.set(0,0,0);controls.maxPolarAngle=Math.PI/2.05;document.querySelector('#topview').classList.add('active');document.querySelector('#perspective').classList.remove('active')}else{camera.position.set(10,11,13);controls.target.set(0,0,0);controls.maxPolarAngle=Math.PI*.48;document.querySelector('#perspective').classList.add('active');document.querySelector('#topview').classList.remove('active')}controls.update()}
+document.querySelector('#topview').onclick=()=>setView(true);document.querySelector('#perspective').onclick=()=>setView(false);
+function animate(){requestAnimationFrame(animate);const time=performance.now()*.001;Object.entries(state).forEach(([id,s])=>{if(s.fan)devices[id].vent.forEach((b,i)=>{b.rotation.y=time*5+i*.3})});controls.update();renderer.render(scene,camera)}animate();update();
+</script>
+</body>
+</html>
